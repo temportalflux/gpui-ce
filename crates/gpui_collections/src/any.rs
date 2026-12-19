@@ -75,6 +75,7 @@ impl GenericId {
         Self(boxed)
     }
 }
+
 impl std::ops::Deref for GenericId {
     type Target = dyn Any;
 
@@ -82,20 +83,43 @@ impl std::ops::Deref for GenericId {
         self.0.as_any()
     }
 }
+
+// To support HashMap<GenericId, _>::get(&dyn AnyHash)
+impl std::borrow::Borrow<dyn AnyHash> for GenericId {
+    fn borrow(&self) -> &dyn AnyHash {
+        self.0.borrow()
+    }
+}
+
+// Implied impls around dyn AnyHash
 impl Hash for GenericId {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        state.write_u64(self.0.as_hash())
+        self.0.hash(state)
     }
 }
 impl PartialEq for GenericId {
     fn eq(&self, other: &Self) -> bool {
-        if self.0.as_any().type_id() != other.0.as_any().type_id() {
-            return false;
-        }
-        self.0.eq_any(&*other.0)
+        use std::ops::Deref;
+        self.0.deref().eq(&*other.0)
     }
 }
 impl Eq for GenericId {}
+
+// Actual AnyHash comparisons
+impl Hash for dyn AnyHash {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        state.write_u64(self.as_hash())
+    }
+}
+impl PartialEq for dyn AnyHash {
+    fn eq(&self, other: &Self) -> bool {
+        if self.as_any().type_id() != other.as_any().type_id() {
+            return false;
+        }
+        self.eq_any(&*other)
+    }
+}
+impl Eq for dyn AnyHash {}
 
 impl std::fmt::Debug for GenericId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -104,6 +128,17 @@ impl std::fmt::Debug for GenericId {
         f.write_str(": ")?;
         // NOTE: could use DebugTuple::field_with once https://github.com/rust-lang/rust/pull/146099 stabilizes in 1.101
         self.0.fmt_debug_any(f)?;
+        f.write_str(")")?;
+        Ok(())
+    }
+}
+impl std::fmt::Debug for dyn AnyHash {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AnyHash(")?;
+        self.as_any().type_id().fmt(f)?;
+        f.write_str(": ")?;
+        // NOTE: could use DebugTuple::field_with once https://github.com/rust-lang/rust/pull/146099 stabilizes in 1.101
+        self.fmt_debug_any(f)?;
         f.write_str(")")?;
         Ok(())
     }
@@ -137,7 +172,7 @@ mod tests {
         let value_str = "some str";
         let value_string = String::from("some string");
         // TODO: GlobalId from &str, String, SharedString does not map to the same hash value!
-        assert_ne!(GenericId::new(value_str), GenericId::new(value_string));
+        assert_ne!(&value_str as &dyn AnyHash, &value_string as &dyn AnyHash);
     }
 
     #[test]
@@ -147,5 +182,14 @@ mod tests {
             GenericId::new(GenericId::new(id_value)),
             GenericId::new(id_value)
         );
+    }
+
+    #[test]
+    fn test_partialeq_generic_dyn() {
+        use std::borrow::Borrow;
+        let value = TypeId::of::<String>();
+        let id = GenericId::new(value.clone());
+        let borrowed: &dyn AnyHash = id.borrow();
+        assert!(borrowed.eq(&value as &dyn AnyHash));
     }
 }
