@@ -1,9 +1,13 @@
 //! Convenience crate that re-exports GPUI's platform traits and the
 //! `current_platform` constructor so consumers don't need `#[cfg]` gating.
+use std::rc::Rc;
 
 pub use gpui::Platform;
 
-use std::rc::Rc;
+#[cfg(feature = "tokio")]
+pub mod tokio {
+    pub use gpui_tokio::*;
+}
 
 /// Returns a background executor for the current platform.
 pub fn background_executor() -> gpui::BackgroundExecutor {

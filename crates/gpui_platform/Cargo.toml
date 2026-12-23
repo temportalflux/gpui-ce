@@ -36,9 +36,12 @@ screen-capture = [
 macos-wgpu = ["gpui_macos/wgpu"]
 wayland = ["gpui_linux/wayland"]
 x11 = ["gpui_linux/x11"]
+# Re-exports the gpui_tokio module
+tokio = ["dep:gpui_tokio"]
 
 [dependencies]
 gpui = { workspace = true, default-features = false }
+gpui_tokio = { workspace = true, optional = true }
 
 [dev-dependencies]
 gpui_fonts = { path = "../gpui_ce_fonts", version = "0.4.0", package = "gpui-ce-fonts" }
