@@ -241,7 +241,8 @@ objc2-screen-capture-kit = { version = "0.3", default-features = false, features
 ] }
 semver = { version = "1.0", features = ["serde"] }
 windows-core = "0.62.2"
-tokio = { version = "1" }
+tokio = "1"
+tokio-util = "0.7"
 gpui_util = { path = "crates/gpui_ce_util", version = "0.4.0", package = "gpui_ce_util" }
 
 gpui = { path = "./crates/gpui/", version = "0.4.0", package = "gpui-ce", default-features = false }
@@ -328,7 +329,7 @@ features = [
 ]
 
 [workspace.lints.rust]
-unexpected_cfgs = { level = "allow" }
+unexpected_cfgs = { level = "allow", check-cfg = ['cfg(tokio_unstable)'] }
 
 [workspace.lints.clippy]
 dbg_macro = "deny"
